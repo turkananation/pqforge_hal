@@ -1,0 +1,24 @@
+[package]
+name = "pqforge-hal-mmio"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/pqforge-hal-mmio"
+keywords.workspace = true
+categories.workspace = true
+description = "Volatile memory-mapped I/O boundary for the PQForge PQC accelerator HAL."
+
+[lib]
+name = "pqforge_hal_mmio"
+path = "src/lib.rs"
+
+[dependencies]
+pqforge-hal-regs.workspace = true
+zeroize.workspace = true
+
+[lints]
+workspace = true

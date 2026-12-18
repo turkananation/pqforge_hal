@@ -1,0 +1,24 @@
+[package]
+name = "pqforge-hal-transport"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/pqforge-hal-transport"
+keywords.workspace = true
+categories.workspace = true
+description = "UART, SPI, and PCIe-bridge framing plus a simulated Caravel backend for PQForge."
+
+[lib]
+name = "pqforge_hal_transport"
+path = "src/lib.rs"
+
+[dependencies]
+pqforge-hal-regs.workspace = true
+pqforge-hal-core.workspace = true
+
+[lints]
+workspace = true

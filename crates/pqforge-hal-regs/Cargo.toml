@@ -1,0 +1,20 @@
+[package]
+name = "pqforge-hal-regs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/pqforge-hal-regs"
+keywords.workspace = true
+categories.workspace = true
+description = "Safe register and memory-map layout contract for the PQForge PQC accelerator HAL."
+
+[lib]
+name = "pqforge_hal_regs"
+path = "src/lib.rs"
+
+[lints]
+workspace = true

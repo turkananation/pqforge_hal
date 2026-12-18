@@ -1,0 +1,25 @@
+[package]
+name = "pqforge-hal-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/pqforge-hal-core"
+keywords.workspace = true
+categories.workspace = true
+description = "Accelerator traits, descriptor ring, fault handling, and hybrid failover policy for PQForge."
+
+[lib]
+name = "pqforge_hal_core"
+path = "src/lib.rs"
+
+[dependencies]
+pqforge-hal-regs.workspace = true
+zeroize.workspace = true
+subtle.workspace = true
+
+[lints]
+workspace = true

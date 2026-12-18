@@ -1,0 +1,26 @@
+[package]
+name = "pqforge-hal-ffi"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/pqforge-hal-ffi"
+keywords.workspace = true
+categories.workspace = true
+description = "C ABI for the PQForge accelerator HAL with generation-checked opaque handles."
+
+[lib]
+name = "pqforge_hal_ffi"
+path = "src/lib.rs"
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+pqforge-hal-regs.workspace = true
+pqforge-hal-core.workspace = true
+pqforge-hal-transport.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,39 @@
+name: Bug report
+description: Report a defect in the HAL, transport, simulation, or C ABI
+labels: ["bug"]
+body:
+  - type: input
+    id: crate
+    attributes:
+      label: Affected crate
+      placeholder: pqforge-hal-core
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior and reproduction
+    validations:
+      required: true
+  - type: input
+    id: toolchain
+    attributes:
+      label: Rust toolchain and target
+      placeholder: 1.100.0, riscv32imac-unknown-none-elf
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Safety
+      options:
+        - label: This report contains no key material or proprietary firmware
+          required: true
+        - label: This is not a security vulnerability (see SECURITY.md)
+          required: false

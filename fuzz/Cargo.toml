@@ -1,0 +1,29 @@
+[package]
+name = "pqforge-hal-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "=0.4.13"
+pqforge-hal-ffi = { path = "../crates/pqforge-hal-ffi" }
+pqforge-hal-transport = { path = "../crates/pqforge-hal-transport" }
+
+[[bin]]
+name = "frame_decoder"
+path = "fuzz_targets/frame_decoder.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ffi_handles"
+path = "fuzz_targets/ffi_handles.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]
