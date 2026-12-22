@@ -15,6 +15,7 @@ scripts/check-no-alloc.sh
 scripts/check-unsafe.sh
 scripts/check-hygiene.sh
 scripts/check-size.sh
+scripts/check-register-schema.sh
 scripts/check-headers.sh
 scripts/check-ffi-smoke.sh
 cargo check --manifest-path fuzz/Cargo.toml --locked

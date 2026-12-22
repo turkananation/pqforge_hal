@@ -20,7 +20,7 @@ Untrusted caller offsets, bit positions, window descriptors
                             v
 +--------------------------------------------------------------+
 | pqforge-hal-regs  (no_std, #![forbid(unsafe_code)], no alloc) |
-| error.rs | bits.rs | regs.rs | layout.rs                       |
+| error.rs | bits.rs | regs.rs | layout.rs | generated.rs        |
 +--------------------------------------------------------------+
                             |
                             v
@@ -37,10 +37,14 @@ typed error instead of wrapping or panicking.
   `#[repr(C)]` eight-byte `Error`.
 - `bits::{mask, is_set, set, field, insert}`.
 - `regs`: CSR, mailbox, instruction RAM, shared I/O, key vault, and reserved
-  window register offsets plus bit masks.
+  window register offsets plus bit masks; host-to-device and device-to-host ring
+  geometry, mailbox payload, and OTP/eFuse offsets.
 - `layout::{Window, WINDOWS, CSR, MAILBOX, INSTRUCTION, SHARED_IO, KEY_VAULT,
   RESERVED, CsrBlock, MailboxBlock, Instruction, InstructionRam,
   SharedIoBlock, KeyVaultBlock, ReservedBlock}`.
+
+`regs.rs` and the block types in `generated.rs` are generated from
+`register_schema.toml`; `layout.rs` keeps the `Window` abstraction.
 
 ## 4. State machine and invariants
 
@@ -50,6 +54,10 @@ The crate is stateless. Invariants:
   accelerator window (verified by tests).
 - Every `#[repr(C)]` block has the exact size of its window and every sampled
   register offset matches its field offset (compile-time assertions).
+- Rings are sized from the real ABI entry sizes (32-byte descriptor, 16-byte
+  completion); the OTP/eFuse array never lies inside the mailbox window.
+- `register_schema.toml` is the single source; generated Rust and C++ files are
+  checked for drift in CI.
 - Bit operations reject positions and shifts of 32 or greater.
 - Address computation uses checked arithmetic and never wraps.
 
@@ -68,6 +76,8 @@ nothing.
 | REG-R4 | Bit helpers reject shifts beyond the register width | `tests::{bit_masks_reject_positions_beyond_the_register, bit_helpers_set_clear_and_extract_fields}` |
 | REG-R5 | Status codes are stable and the C error layout is fixed | `tests::{error_codes_have_stable_numeric_statuses, error_is_repr_c_and_eight_bytes}` |
 | REG-R6 | Block layouts match the memory map | compile-time `size_of`/`offset_of` assertions in `layout.rs` |
+| REG-R7 | Generated Rust and C++ register files match the schema | `scripts/check-register-schema.sh` |
+| REG-R8 | Rings hold real ABI entries and OTP is outside the mailbox window | `tests::{rings_are_sized_for_real_abi_entries, otp_is_outside_the_mailbox_window}` |
 
 ## 7. Residual risks and claim limits
 
@@ -83,4 +93,6 @@ nothing.
 
 - [ ] Confirm the memory map matches `docs/interface-control.md`.
 - [ ] Confirm every block field offset is tied to a register constant.
+- [ ] Confirm `register_schema.toml` is the only place a number is edited and
+      that `scripts/check-register-schema.sh` passes.
 - [ ] Confirm no helper can shift by 32 or silently wrap an address.

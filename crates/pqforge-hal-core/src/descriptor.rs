@@ -5,7 +5,7 @@
 //! form is eight big-endian-independent 32-bit words so the same value can be
 //! placed in a ring, a mailbox, or a C struct.
 
-use pqforge_hal_regs::regs::SHARED_IO_BYTES;
+use pqforge_hal_regs::regs::{COMPLETION_SLOT_BYTES, DESCRIPTOR_SLOT_BYTES, SHARED_IO_BYTES};
 use pqforge_hal_regs::{Error, Result};
 
 /// Number of 32-bit words in an encoded descriptor.
@@ -380,6 +380,8 @@ impl Completion {
 }
 
 const _: () = assert!(core::mem::size_of::<Descriptor>() == DESCRIPTOR_BYTES);
+const _: () = assert!(DESCRIPTOR_BYTES as u32 == DESCRIPTOR_SLOT_BYTES);
 const _: () = assert!(core::mem::offset_of!(Descriptor, reserved) == 28);
 const _: () = assert!(core::mem::size_of::<Completion>() == COMPLETION_BYTES);
+const _: () = assert!(COMPLETION_BYTES as u32 == COMPLETION_SLOT_BYTES);
 const _: () = assert!(core::mem::offset_of!(Completion, reserved) == 12);

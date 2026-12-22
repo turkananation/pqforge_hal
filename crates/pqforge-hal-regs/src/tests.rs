@@ -157,3 +157,71 @@ fn version_register_encodes_hardware_and_abi() {
     assert_eq!(version >> 16, regs::HARDWARE_ID);
     assert_eq!(version & 0xFFFF, regs::ABI_VERSION);
 }
+
+#[test]
+fn rings_are_sized_for_real_abi_entries() {
+    assert_eq!(regs::H2D_RING_ENTRY_BYTES, 32);
+    assert_eq!(regs::D2H_RING_ENTRY_BYTES, 16);
+    assert_eq!(
+        regs::H2D_RING_ENTRY_BYTES,
+        core::mem::size_of::<crate::layout::DescriptorSlot>() as u32
+    );
+    assert_eq!(
+        regs::D2H_RING_ENTRY_BYTES,
+        core::mem::size_of::<crate::layout::CompletionSlot>() as u32
+    );
+    assert_eq!(
+        regs::H2D_RING_BYTES,
+        regs::H2D_RING_ENTRIES * regs::H2D_RING_ENTRY_BYTES
+    );
+    assert_eq!(
+        regs::D2H_RING_BYTES,
+        regs::D2H_RING_ENTRIES * regs::D2H_RING_ENTRY_BYTES
+    );
+}
+
+#[test]
+fn otp_is_outside_the_mailbox_window() {
+    let otp_start = regs::OTP_ABSOLUTE_OFFSET;
+    let otp_end = otp_start + regs::OTP_BYTES;
+    let mailbox_start = regs::MAILBOX_WINDOW_OFFSET;
+    let mailbox_end = mailbox_start + regs::MAILBOX_WINDOW_BYTES;
+    assert!(otp_end <= mailbox_start || otp_start >= mailbox_end);
+    assert_eq!(otp_start, RESERVED.offset() + regs::OTP_OFFSET);
+}
+
+#[test]
+fn block_fields_match_the_register_schema() {
+    assert_eq!(
+        core::mem::offset_of!(crate::layout::CsrBlock, version),
+        regs::CSR_VERSION as usize
+    );
+    assert_eq!(
+        core::mem::offset_of!(crate::layout::CsrBlock, h2d_ring),
+        regs::H2D_RING_OFFSET as usize
+    );
+    assert_eq!(
+        core::mem::offset_of!(crate::layout::MailboxBlock, response),
+        regs::MAILBOX_RESPONSE as usize
+    );
+    assert_eq!(
+        core::mem::offset_of!(crate::layout::MailboxBlock, d2h_ring),
+        regs::D2H_RING_OFFSET as usize
+    );
+    assert_eq!(
+        core::mem::offset_of!(crate::layout::SharedIoBlock, capacity),
+        regs::SHARED_IO_CAPACITY as usize
+    );
+    assert_eq!(
+        core::mem::offset_of!(crate::layout::KeyVaultBlock, zeroize),
+        regs::KEY_VAULT_ZEROIZE as usize
+    );
+    assert_eq!(
+        core::mem::offset_of!(crate::layout::ReservedBlock, otp),
+        regs::OTP_OFFSET as usize
+    );
+    assert_eq!(
+        core::mem::size_of::<crate::layout::InstructionRam>(),
+        regs::INSTRUCTION_RAM_BYTES as usize
+    );
+}

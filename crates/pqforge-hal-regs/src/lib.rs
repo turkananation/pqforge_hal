@@ -19,6 +19,8 @@
 #[cfg(test)]
 extern crate std;
 
+mod generated;
+
 pub mod bits;
 pub mod error;
 pub mod layout;

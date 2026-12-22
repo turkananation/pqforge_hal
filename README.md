@@ -60,10 +60,14 @@ behave. Every layer validates before it mutates or dereferences.
 
 ## Memory map
 
-Base `0x3000_0000`, 64 KiB: CSR `0x0000` (4 KiB), mailbox `0x1000` (4 KiB),
-instruction RAM `0x2000` (16 KiB), shared I/O `0x6000` (32 KiB), key vault
-`0xE000` (4 KiB), reserved `0xF000` (4 KiB). See
-[`docs/interface-control.md`](docs/interface-control.md).
+Base `0x3000_0000`, 64 KiB: CSR `0x0000` (4 KiB, with the 64-slot
+host-to-device descriptor ring at `0x0800`), mailbox `0x1000` (4 KiB, with
+payload RAM at `0x0100` and the 64-slot device-to-host completion ring at
+`0x0800`), instruction RAM `0x2000` (16 KiB), shared I/O `0x6000` (32 KiB),
+key vault `0xE000` (4 KiB), reserved `0xF000` (4 KiB, with the 2 KiB OTP/eFuse
+array at `0x0800`). `register_schema.toml` is the single source for the map;
+the Rust contract and `include/pqforge_hal_regs.hpp` are generated from it.
+See [`docs/interface-control.md`](docs/interface-control.md).
 
 ## Guarantees
 

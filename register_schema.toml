@@ -1,0 +1,616 @@
+# PQForge accelerator register schema.
+#
+# This file is the single source of truth for the 64 KiB MMIO map shared by
+# pqforge_hal, pqfirmware, and the accelerator RTL. Rust constants plus block
+# layouts and the C++ register header are generated from it:
+#
+#   scripts/generate-register-schema.sh   # regenerate
+#   scripts/check-register-schema.sh      # verify no drift
+#
+# Rules enforced by the generator:
+#   - every window is 4 KiB aligned, inside the accelerator window, and no two
+#     windows overlap;
+#   - every register and region lies inside its window and nothing overlaps;
+#   - ring byte sizes equal entries times the real ABI entry size;
+#   - the OTP/eFuse array never lies inside the mailbox window;
+#   - every block covers exactly its window, with no implicit padding.
+
+schema_version = 1
+
+[accelerator]
+base = 0x3000_0000
+window_bytes = 0x1_0000
+abi_version = 1
+hardware_id = 0x5046
+
+# ---------------------------------------------------------------------------
+# Windows (4 KiB granularity, ascending).
+# ---------------------------------------------------------------------------
+
+[[windows]]
+name = "csr"
+rust_prefix = "CSR"
+cpp_name = "Csr"
+offset = 0x0000
+size = 0x1000
+description = "Control, status, interrupt, and command registers, then the host-to-device descriptor ring."
+
+[[windows]]
+name = "mailbox"
+rust_prefix = "MAILBOX"
+cpp_name = "Mailbox"
+offset = 0x1000
+size = 0x1000
+description = "Host/device mailbox registers, payload RAM, and the device-to-host completion ring."
+
+[[windows]]
+name = "instruction"
+rust_prefix = "INSTRUCTION"
+cpp_name = "Instruction"
+offset = 0x2000
+size = 0x4000
+description = "Accelerator microcode RAM."
+
+[[windows]]
+name = "shared_io"
+rust_prefix = "SHARED_IO"
+cpp_name = "SharedIo"
+offset = 0x6000
+size = 0x8000
+description = "Host-visible input/output data. No secrets may be stored here."
+
+[[windows]]
+name = "key_vault"
+rust_prefix = "KEY_VAULT"
+cpp_name = "KeyVault"
+offset = 0xE000
+size = 0x1000
+description = "Write-only key material, slot index, commit strobe, and hardware zeroize."
+
+[[windows]]
+name = "reserved"
+rust_prefix = "RESERVED"
+cpp_name = "Reserved"
+offset = 0xF000
+size = 0x1000
+description = "Bring-up registers and the one-way OTP/eFuse array."
+
+# ---------------------------------------------------------------------------
+# Registers. Offsets are relative to their window.
+# ---------------------------------------------------------------------------
+
+[[registers]]
+name = "CSR_CTRL"
+window = "csr"
+offset = 0x000
+description = "Control register."
+bit_prefix = "CTRL"
+bits = { START = 0, RESET = 1, IRQ_ENABLE = 2, ZEROIZE = 3 }
+
+[[registers]]
+name = "CSR_STATUS"
+window = "csr"
+offset = 0x004
+description = "Status register."
+bit_prefix = "STATUS"
+bits = { READY = 0, BUSY = 1, DONE = 2, FAULT = 3, KEY_VAULT_LOCKED = 4 }
+
+[[registers]]
+name = "CSR_IRQ"
+window = "csr"
+offset = 0x008
+description = "Interrupt-pending register (write one to clear)."
+bit_prefix = "IRQ"
+bits = { DONE = 0, FAULT = 1, MAILBOX = 2 }
+
+[[registers]]
+name = "CSR_IRQ_ENABLE"
+window = "csr"
+offset = 0x00C
+description = "Interrupt-enable register; uses the same bits as CSR_IRQ."
+
+[[registers]]
+name = "CSR_COMMAND"
+window = "csr"
+offset = 0x010
+description = "Command register."
+
+[[registers]]
+name = "CSR_ERROR"
+window = "csr"
+offset = 0x014
+description = "Last error code."
+
+[[registers]]
+name = "CSR_SEQUENCE"
+window = "csr"
+offset = 0x018
+description = "Command sequence number."
+
+[[registers]]
+name = "CSR_DESCRIPTOR_ADDR"
+window = "csr"
+offset = 0x01C
+description = "Host-to-device descriptor ring base address."
+
+[[registers]]
+name = "CSR_COMPLETION_ADDR"
+window = "csr"
+offset = 0x020
+description = "Device-to-host completion ring base address."
+
+[[registers]]
+name = "CSR_VERSION"
+window = "csr"
+offset = 0x0FC
+access = "ro"
+description = "Read-only version register: hardware ID in the upper half, ABI in the lower."
+
+# --- Security lifecycle registers (additive, ABI 1) -------------------------
+# These occupy previously reserved CSR offsets. Existing register offsets,
+# window sizes, ring geometry, and block sizes are unchanged, so this is an
+# additive change inside ABI 1; see the pqfirmware architecture notes.
+
+[[registers]]
+name = "TAMPER_STATUS"
+window = "csr"
+offset = 0x024
+access = "w1c"
+description = "Tamper source latch. Hardware sets bits; software clears a bit by writing one to it."
+bit_prefix = "TAMPER"
+bits = { MESH = 0, VOLTAGE = 1, CLOCK = 2, TEMPERATURE = 3, DEBUG = 4, SOFTWARE = 5 }
+
+[[registers]]
+name = "ZEROIZE_TRIGGER"
+window = "csr"
+offset = 0x028
+access = "wo"
+description = "Write-only zeroize trigger. Writing ZEROIZE_TRIGGER_MAGIC starts an immediate hardware zeroize; any other value is ignored."
+
+[[registers]]
+name = "WATCHDOG_KICK"
+window = "csr"
+offset = 0x02C
+access = "wo"
+description = "Write-only windowed watchdog kick. Alternate WATCHDOG_KICK_SEQ0 and WATCHDOG_KICK_SEQ1 between WATCHDOG_MIN_TICKS and WATCHDOG_TIMEOUT_TICKS."
+
+[[registers]]
+name = "FAULT_INJECT_DIAG"
+window = "csr"
+offset = 0x030
+access = "rw"
+production = false
+description = "Non-production fault-injection latch for bring-up tests. Writes are refused when the production lock is set; even unlocked builds require FAULT_INJECT_UNLOCK_MAGIC first."
+bit_prefix = "FAULT_INJECT"
+bits = { TAMPER = 0, CLOCK = 1, VOLTAGE = 2, STATE = 3, ZEROIZE = 4 }
+
+[[registers]]
+name = "H2D_HEAD_DOORBELL"
+window = "csr"
+offset = 0x034
+access = "rw"
+description = "Host-to-device ring head doorbell. The host publishes descriptors and then writes the head; the device reads it."
+
+[[registers]]
+name = "H2D_TAIL_DOORBELL"
+window = "csr"
+offset = 0x038
+access = "rw"
+description = "Host-to-device ring tail doorbell. The device writes the tail after consuming descriptors; the host reads it."
+
+[[registers]]
+name = "MAILBOX_COMMAND"
+window = "mailbox"
+offset = 0x000
+description = "Host-to-device command FIFO."
+
+[[registers]]
+name = "MAILBOX_RESPONSE"
+window = "mailbox"
+offset = 0x004
+description = "Device-to-host response FIFO."
+
+[[registers]]
+name = "MAILBOX_STATUS"
+window = "mailbox"
+offset = 0x008
+description = "Mailbox status."
+bit_prefix = "MAILBOX_STATUS"
+bits = { EMPTY = 0, FULL = 1 }
+
+[[registers]]
+name = "MAILBOX_DEPTH"
+window = "mailbox"
+offset = 0x00C
+description = "Mailbox FIFO depth."
+
+[[registers]]
+name = "D2H_HEAD_DOORBELL"
+window = "mailbox"
+offset = 0xC00
+access = "rw"
+description = "Device-to-host ring head doorbell. The device publishes completions and then writes the head; the host reads it."
+
+[[registers]]
+name = "D2H_TAIL_DOORBELL"
+window = "mailbox"
+offset = 0xC04
+access = "rw"
+description = "Device-to-host ring tail doorbell. The host writes the tail after consuming completions; the device reads it."
+
+[[registers]]
+name = "SHARED_IO_DATA"
+window = "shared_io"
+offset = 0x000
+description = "Shared input/output data register."
+
+[[registers]]
+name = "SHARED_IO_LENGTH"
+window = "shared_io"
+offset = 0x004
+description = "Shared I/O transfer length."
+
+[[registers]]
+name = "SHARED_IO_STATUS"
+window = "shared_io"
+offset = 0x008
+description = "Shared I/O status."
+
+[[registers]]
+name = "SHARED_IO_CAPACITY"
+window = "shared_io"
+offset = 0x00C
+description = "Shared I/O capacity in bytes."
+
+[[registers]]
+name = "KEY_VAULT_DATA"
+window = "key_vault"
+offset = 0x000
+description = "Write-only key material register."
+
+[[registers]]
+name = "KEY_VAULT_INDEX"
+window = "key_vault"
+offset = 0x004
+description = "Key slot index."
+
+[[registers]]
+name = "KEY_VAULT_COMMIT"
+window = "key_vault"
+offset = 0x008
+description = "Commit the staged key."
+
+[[registers]]
+name = "KEY_VAULT_STATUS"
+window = "key_vault"
+offset = 0x00C
+description = "Key vault status."
+bit_prefix = "KEY_VAULT_STATUS"
+bits = { READY = 0, COMMITTED = 1, ZEROIZED = 2 }
+
+[[registers]]
+name = "KEY_VAULT_ZEROIZE"
+window = "key_vault"
+offset = 0x010
+description = "Hardware zeroize strobe."
+
+[[registers]]
+name = "RESERVED_SCRATCH"
+window = "reserved"
+offset = 0x000
+description = "Scratch register used by bring-up tests."
+
+[[registers]]
+name = "RESERVED_MAGIC"
+window = "reserved"
+offset = 0x004
+description = "Read-only window magic value."
+
+# ---------------------------------------------------------------------------
+# Types used by rings and blocks.
+# ---------------------------------------------------------------------------
+
+[[types]]
+name = "DescriptorSlot"
+kind = "words"
+words = 8
+field_names = ["sequence", "opcode_flags", "input_len", "output_len", "input_addr", "output_addr", "key_handle", "reserved"]
+description = "One 32-byte ABI descriptor slot."
+
+[[types]]
+name = "CompletionSlot"
+kind = "words"
+words = 4
+field_names = ["sequence", "status", "output_len", "reserved"]
+description = "One 16-byte ABI completion slot."
+
+[[types]]
+name = "Instruction"
+kind = "words"
+words = 4
+field_names = ["opcode", "operand_a", "operand_b", "flags"]
+description = "One 16-byte microcode instruction."
+
+# ---------------------------------------------------------------------------
+# Regions: rings, payload RAM, and one-way storage inside a window.
+# ---------------------------------------------------------------------------
+
+[[regions]]
+name = "h2d_ring"
+prefix = "H2D_RING"
+window = "csr"
+offset = 0x0800
+entries = 64
+element = "DescriptorSlot"
+description = "Host-to-device descriptor ring: 64 slots of the 32-byte ABI descriptor."
+
+[[regions]]
+name = "mailbox_payload"
+prefix = "MAILBOX_PAYLOAD"
+window = "mailbox"
+offset = 0x0100
+bytes = 0x0700
+description = "Mailbox packet payload transaction window."
+
+[[regions]]
+name = "d2h_ring"
+prefix = "D2H_RING"
+window = "mailbox"
+offset = 0x0800
+entries = 64
+element = "CompletionSlot"
+description = "Device-to-host completion ring: 64 slots of the 16-byte ABI completion."
+
+[[regions]]
+name = "otp"
+prefix = "OTP"
+window = "reserved"
+offset = 0x0800
+bytes = 0x0800
+kind = "otp"
+description = "One-way OTP/eFuse array for anti-rollback, debug lock, and provisioning state. Never inside the mailbox window."
+
+# ---------------------------------------------------------------------------
+# Blocks: the exact C layout of each window. Reserved gaps are filled by the
+# generator, so every byte of every window is accounted for.
+# ---------------------------------------------------------------------------
+
+[[blocks]]
+name = "CsrBlock"
+window = "csr"
+description = "Control, status, interrupt, and command registers plus the host-to-device ring."
+
+[[blocks.fields]]
+name = "ctrl"
+register = "CSR_CTRL"
+
+[[blocks.fields]]
+name = "status"
+register = "CSR_STATUS"
+
+[[blocks.fields]]
+name = "irq"
+register = "CSR_IRQ"
+
+[[blocks.fields]]
+name = "irq_enable"
+register = "CSR_IRQ_ENABLE"
+
+[[blocks.fields]]
+name = "command"
+register = "CSR_COMMAND"
+
+[[blocks.fields]]
+name = "error"
+register = "CSR_ERROR"
+
+[[blocks.fields]]
+name = "sequence"
+register = "CSR_SEQUENCE"
+
+[[blocks.fields]]
+name = "descriptor_addr"
+register = "CSR_DESCRIPTOR_ADDR"
+
+[[blocks.fields]]
+name = "completion_addr"
+register = "CSR_COMPLETION_ADDR"
+
+[[blocks.fields]]
+name = "tamper_status"
+register = "TAMPER_STATUS"
+
+[[blocks.fields]]
+name = "zeroize_trigger"
+register = "ZEROIZE_TRIGGER"
+
+[[blocks.fields]]
+name = "watchdog_kick"
+register = "WATCHDOG_KICK"
+
+[[blocks.fields]]
+name = "fault_inject_diag"
+register = "FAULT_INJECT_DIAG"
+
+[[blocks.fields]]
+name = "h2d_head_doorbell"
+register = "H2D_HEAD_DOORBELL"
+
+[[blocks.fields]]
+name = "h2d_tail_doorbell"
+register = "H2D_TAIL_DOORBELL"
+
+[[blocks.fields]]
+name = "version"
+register = "CSR_VERSION"
+
+[[blocks.fields]]
+name = "h2d_ring"
+region = "h2d_ring"
+
+[[blocks]]
+name = "MailboxBlock"
+window = "mailbox"
+description = "Mailbox FIFO registers, payload RAM, and the device-to-host ring."
+
+[[blocks.fields]]
+name = "command"
+register = "MAILBOX_COMMAND"
+
+[[blocks.fields]]
+name = "response"
+register = "MAILBOX_RESPONSE"
+
+[[blocks.fields]]
+name = "status"
+register = "MAILBOX_STATUS"
+
+[[blocks.fields]]
+name = "depth"
+register = "MAILBOX_DEPTH"
+
+[[blocks.fields]]
+name = "payload"
+region = "mailbox_payload"
+
+[[blocks.fields]]
+name = "d2h_ring"
+region = "d2h_ring"
+
+[[blocks.fields]]
+name = "d2h_head_doorbell"
+register = "D2H_HEAD_DOORBELL"
+
+[[blocks.fields]]
+name = "d2h_tail_doorbell"
+register = "D2H_TAIL_DOORBELL"
+
+[[blocks]]
+name = "InstructionRam"
+window = "instruction"
+description = "Microcode instruction RAM."
+
+[[blocks.fields]]
+name = "entries"
+element = "Instruction"
+count = 1024
+
+[[blocks]]
+name = "SharedIoBlock"
+window = "shared_io"
+description = "Host-visible shared input/output registers."
+
+[[blocks.fields]]
+name = "data"
+register = "SHARED_IO_DATA"
+
+[[blocks.fields]]
+name = "length"
+register = "SHARED_IO_LENGTH"
+
+[[blocks.fields]]
+name = "status"
+register = "SHARED_IO_STATUS"
+
+[[blocks.fields]]
+name = "capacity"
+register = "SHARED_IO_CAPACITY"
+
+[[blocks]]
+name = "KeyVaultBlock"
+window = "key_vault"
+description = "Write-only key vault registers."
+
+[[blocks.fields]]
+name = "data"
+register = "KEY_VAULT_DATA"
+
+[[blocks.fields]]
+name = "index"
+register = "KEY_VAULT_INDEX"
+
+[[blocks.fields]]
+name = "commit"
+register = "KEY_VAULT_COMMIT"
+
+[[blocks.fields]]
+name = "status"
+register = "KEY_VAULT_STATUS"
+
+[[blocks.fields]]
+name = "zeroize"
+register = "KEY_VAULT_ZEROIZE"
+
+[[blocks]]
+name = "ReservedBlock"
+window = "reserved"
+description = "Bring-up registers and the one-way OTP/eFuse array."
+
+[[blocks.fields]]
+name = "scratch"
+register = "RESERVED_SCRATCH"
+
+[[blocks.fields]]
+name = "magic"
+register = "RESERVED_MAGIC"
+
+[[blocks.fields]]
+name = "otp"
+region = "otp"
+
+# ---------------------------------------------------------------------------
+# Standalone constants that are policy, not geometry.
+# ---------------------------------------------------------------------------
+
+[[constants]]
+name = "KEY_VAULT_ZEROIZE_STROBE"
+value = 1
+description = "Value written to KEY_VAULT_ZEROIZE to request zeroization."
+
+[[constants]]
+name = "RESERVED_MAGIC_VALUE"
+value = 0x5046_0010
+description = "Magic value returned by RESERVED_MAGIC."
+
+[[constants]]
+name = "SHARED_IO_BYTES"
+window_size = "shared_io"
+description = "Host-visible shared I/O capacity in bytes."
+
+[[constants]]
+name = "TAMPER_SOURCE_MASK"
+value = 0x0000_003F
+description = "Mask of every implemented TAMPER_STATUS source bit."
+
+[[constants]]
+name = "ZEROIZE_TRIGGER_MAGIC"
+value = 0xDEAD_55AA
+description = "Only value accepted by ZEROIZE_TRIGGER; any other write is ignored."
+
+[[constants]]
+name = "WATCHDOG_KICK_SEQ0"
+value = 0x5A5A_A5A5
+description = "First value of the alternating windowed-watchdog kick sequence."
+
+[[constants]]
+name = "WATCHDOG_KICK_SEQ1"
+value = 0xA5A5_5A5A
+description = "Second value of the alternating windowed-watchdog kick sequence."
+
+[[constants]]
+name = "WATCHDOG_MIN_TICKS"
+value = 16
+description = "Earliest tick at which a watchdog kick is accepted (closed-window bound)."
+
+[[constants]]
+name = "WATCHDOG_TIMEOUT_TICKS"
+value = 1024
+description = "Ticks after the last accepted kick at which the watchdog expires."
+
+[[constants]]
+name = "FAULT_INJECT_UNLOCK_MAGIC"
+value = 0x4649_554C
+description = "Value written to FAULT_INJECT_DIAG to arm non-production fault injection; refused when the production lock is set."
+
+[instruction]
+count = 1024

@@ -3,7 +3,7 @@
 use pqforge_hal_core::accelerator::Capabilities;
 use pqforge_hal_core::descriptor::{COMPLETION_WORDS, Completion, DESCRIPTOR_WORDS, Descriptor};
 use pqforge_hal_regs::Result;
-use pqforge_hal_regs::regs::ABI_VERSION;
+use pqforge_hal_regs::regs::{ABI_VERSION, DESCRIPTOR_SLOT_BYTES};
 
 /// ABI version implemented by this library.
 pub const PQFORGE_ABI_VERSION: u32 = 1;
@@ -166,6 +166,7 @@ const _: () = assert!(PQFORGE_ABI_VERSION == ABI_VERSION);
 const _: () = assert!(core::mem::size_of::<PqforgeAccelerator>() == 8);
 
 const _: () = assert!(core::mem::size_of::<PqforgeDescriptor>() == DESCRIPTOR_WORDS * 4);
+const _: () = assert!(core::mem::size_of::<PqforgeDescriptor>() as u32 == DESCRIPTOR_SLOT_BYTES);
 const _: () = assert!(core::mem::offset_of!(PqforgeDescriptor, opcode) == 4);
 const _: () = assert!(core::mem::offset_of!(PqforgeDescriptor, input_len) == 8);
 const _: () = assert!(core::mem::offset_of!(PqforgeDescriptor, key_handle) == 24);
