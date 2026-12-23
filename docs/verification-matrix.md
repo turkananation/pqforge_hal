@@ -16,6 +16,8 @@ the gate passed locally on the pinned toolchain; CI runs the same commands.
 | REG-R4 | unit test | `bit_masks_reject_positions_beyond_the_register`, `bit_helpers_set_clear_and_extract_fields` | pass |
 | REG-R5 | unit test | `error_codes_have_stable_numeric_statuses` | pass |
 | REG-R6 | compile-time assertions | `layout.rs` `size_of`/`offset_of` assertions | pass |
+| REG-R7 | generated-file diff | `scripts/check-register-schema.sh` | pass |
+| REG-R8 | unit test | `rings_are_sized_for_real_abi_entries`, `otp_is_outside_the_mailbox_window` | pass |
 | MMIO-R1 | unit test | `writes_and_reads_roundtrip_at_register_offsets` | pass |
 | MMIO-R2 | unit test | `rejects_misaligned_and_out_of_range_offsets` | pass |
 | MMIO-R3 | unit test | `rejects_empty_and_misaligned_regions` | pass |
@@ -53,11 +55,12 @@ the gate passed locally on the pinned toolchain; CI runs the same commands.
 | --- | --- | --- |
 | Format | `cargo fmt --all -- --check` | pass |
 | Lint | `cargo clippy --workspace --all-targets --locked -- -D warnings` | pass |
-| Tests | `cargo test --workspace --all-targets --locked` | pass: 50 tests |
+| Tests | `cargo test --workspace --all-targets --locked` | pass: 53 tests |
 | Doc tests | `cargo test --workspace --doc --locked` | pass |
 | Docs | `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked` | pass |
 | RISC-V `no_std` | `cargo build -p pqforge-hal-regs -p pqforge-hal-mmio -p pqforge-hal-core --target riscv32imac-unknown-none-elf --release --locked` | pass |
 | Kani | `cargo kani -p pqforge-hal-core` | pass: 5 harnesses |
+| Register schema | `scripts/check-register-schema.sh` | pass: generated files fresh, C++17 header smoke |
 | C header | cbindgen diff, C11 smoke, C++17 include | pass |
 | FFI smoke | C link/run over the static library | pass |
 | Supply chain | `cargo-deny check` | pass |

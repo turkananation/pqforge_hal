@@ -51,12 +51,18 @@ Base address `0x3000_0000`, 64 KiB total.
 
 | Window | Offset | Size | Purpose |
 | --- | ---: | ---: | --- |
-| CSR | `0x0000` | 4 KiB | Control, status, IRQ, command, error |
-| Mailbox | `0x1000` | 4 KiB | Command/response FIFO |
+| CSR | `0x0000` | 4 KiB | Control, status, IRQ, command, error; host-to-device descriptor ring at `0x0800` (64 x 32 B) |
+| Mailbox | `0x1000` | 4 KiB | Command/response FIFO; payload RAM at `0x0100` (1792 B); device-to-host completion ring at `0x0800` (64 x 16 B) |
 | Instruction RAM | `0x2000` | 16 KiB | Accelerator microcode |
 | Shared I/O | `0x6000` | 32 KiB | Host-visible input/output; no secrets |
 | Key vault | `0xE000` | 4 KiB | Write-only key material; hardware zeroize |
-| Reserved | `0xF000` | 4 KiB | Bring-up/test |
+| Reserved | `0xF000` | 4 KiB | Bring-up/test at `0x0000`; OTP/eFuse array at `0x0800` (2 KiB) |
+
+`register_schema.toml` is the single source of truth for this map, the register
+offsets, and the ring geometry. `scripts/generate-register-schema.sh` emits the
+Rust contract (`crates/pqforge-hal-regs/src/generated.rs`) and the C++ header
+(`include/pqforge_hal_regs.hpp`); both carry size and offset assertions, and
+`scripts/check-register-schema.sh` fails on drift.
 
 ## Trust boundaries
 
