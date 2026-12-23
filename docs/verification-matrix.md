@@ -18,6 +18,8 @@ the gate passed locally on the pinned toolchain; CI runs the same commands.
 | REG-R6 | compile-time assertions | `layout.rs` `size_of`/`offset_of` assertions | pass |
 | REG-R7 | generated-file diff | `scripts/check-register-schema.sh` | pass |
 | REG-R8 | unit test | `rings_are_sized_for_real_abi_entries`, `otp_is_outside_the_mailbox_window` | pass |
+| REG-R9 | unit test | `register_access_policies_match_their_documented_semantics` | pass |
+| REG-R10 | unit test | `secure_element_registers_are_ordered_before_the_otp`, `reserved_block_fields_match_the_se_register_schema` | pass |
 | MMIO-R1 | unit test | `writes_and_reads_roundtrip_at_register_offsets` | pass |
 | MMIO-R2 | unit test | `rejects_misaligned_and_out_of_range_offsets` | pass |
 | MMIO-R3 | unit test | `rejects_empty_and_misaligned_regions` | pass |
@@ -48,6 +50,8 @@ the gate passed locally on the pinned toolchain; CI runs the same commands.
 | FFI-R6 | integration | `shared_io_roundtrips_through_the_c_abi` | pass |
 | FFI-R7 | C + Rust static assertions | `tests/ffi_header_smoke.c`, `types.rs` const assertions | pass |
 | FFI-R8 | header diff | `scripts/check-headers.sh` | pass |
+| FFI-R9 | integration + unit | `otp_burn_is_one_way_and_readable_back`, `otp_burn_requires_a_claimed_and_enabled_region`, `otp_rejects_null_out_bad_handles_and_out_of_range_words`, `sim::otp::tests::*` | pass |
+| FFI-R10 | integration + unit | `se_counters_read_and_advance_monotonically`, `se_domains_are_below_the_register_contract_limit`, `se_otp_floor_is_one_way_and_latches_a_rollback`, `se_floor_at_the_counter_is_accepted`, `se_rejects_null_outputs_and_stale_handles`, `an_absent_secure_element_is_a_typed_error`, `sim::se::tests::*` | pass |
 
 ## Gates
 
@@ -55,7 +59,7 @@ the gate passed locally on the pinned toolchain; CI runs the same commands.
 | --- | --- | --- |
 | Format | `cargo fmt --all -- --check` | pass |
 | Lint | `cargo clippy --workspace --all-targets --locked -- -D warnings` | pass |
-| Tests | `cargo test --workspace --all-targets --locked` | pass: 53 tests |
+| Tests | `cargo test --workspace --all-targets --locked` | pass: 74 tests |
 | Doc tests | `cargo test --workspace --doc --locked` | pass |
 | Docs | `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked` | pass |
 | RISC-V `no_std` | `cargo build -p pqforge-hal-regs -p pqforge-hal-mmio -p pqforge-hal-core --target riscv32imac-unknown-none-elf --release --locked` | pass |

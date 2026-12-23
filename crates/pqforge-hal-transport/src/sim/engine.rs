@@ -14,6 +14,8 @@ use pqforge_hal_regs::{Error, Result};
 
 use crate::frame::{Frame, FrameKind};
 use crate::host::{Transport, bytes_to_words, words_to_bytes};
+use crate::sim::otp::SimOtp;
+use crate::sim::se::SimSecureElement;
 
 const KEY_BYTES: usize = 32;
 const RING_DEPTH: u16 = 8;
@@ -32,6 +34,8 @@ pub struct SimAccelerator {
     key: SecretBytes<KEY_BYTES>,
     key_loaded: bool,
     faulted: bool,
+    otp: SimOtp,
+    se: SimSecureElement,
 }
 
 impl SimAccelerator {
@@ -50,7 +54,75 @@ impl SimAccelerator {
             key: SecretBytes::zeroed(),
             key_loaded: false,
             faulted: false,
+            otp: SimOtp::new(),
+            se: SimSecureElement::new(),
         })
+    }
+
+    /// Reads one OTP word.
+    ///
+    /// # Errors
+    ///
+    /// Rejects word indices outside the OTP array.
+    pub fn otp_read(&self, word_index: u32) -> Result<u32> {
+        self.otp.read(word_index)
+    }
+
+    /// Burns bits into one OTP word; irreversible and one-way.
+    ///
+    /// # Errors
+    ///
+    /// Rejects out-of-range words, values that would clear a burned bit, and
+    /// regions that are not claimed and enabled.
+    pub fn otp_burn(&mut self, word_index: u32, value: u32) -> Result<()> {
+        self.otp.burn(word_index, value)
+    }
+
+    /// Reads one secure-element domain counter.
+    ///
+    /// # Errors
+    ///
+    /// Rejects an absent SE, an invalid domain, a latched SE, and a counter
+    /// below its OTP floor.
+    pub fn se_counter_read(&mut self, domain: u8) -> Result<u32> {
+        let result = self.se.counter_read(domain);
+        self.se.record(result)
+    }
+
+    /// Advances one secure-element domain counter; it never decrements.
+    ///
+    /// # Errors
+    ///
+    /// Rejects an absent SE, an invalid domain, a latched SE, a counter below
+    /// its OTP floor, and a decreasing target.
+    pub fn se_counter_advance(&mut self, domain: u8, target: u32) -> Result<u32> {
+        let result = self.se.counter_advance(domain, target);
+        self.se.record(result)
+    }
+
+    /// Raises one secure-element OTP floor; it never decreases.
+    ///
+    /// # Errors
+    ///
+    /// Rejects an absent SE, an invalid domain, a latched SE, and a
+    /// decreasing floor.
+    pub fn se_set_otp_floor(&mut self, domain: u8, floor: u32) -> Result<()> {
+        let result = self.se.set_otp_floor(domain, floor);
+        self.se.record(result)
+    }
+
+    /// Reads the secure-element status bits.
+    ///
+    /// # Errors
+    ///
+    /// Returns an unsupported error when no secure element is present.
+    pub fn se_status(&self) -> Result<u8> {
+        self.se.status()
+    }
+
+    /// Simulates a board without the secure element; tests only.
+    pub fn set_secure_element_present(&mut self, present: bool) {
+        self.se.set_present(present);
     }
 
     /// Copies host data into the shared I/O window.

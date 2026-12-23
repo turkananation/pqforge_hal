@@ -56,6 +56,31 @@
 #define PQFORGE_ABI_VERSION 1
 
 /**
+ * Number of 32-bit words in the OTP/eFuse array.
+ */
+#define PQFORGE_OTP_WORDS 512
+
+/**
+ * Number of secure-element counter domains; valid domains are below it.
+ */
+#define PQFORGE_SE_DOMAIN_COUNT 5
+
+/**
+ * `pqforge_se_status` bit: the secure element is present.
+ */
+#define PQFORGE_SE_STATUS_PRESENT (1 << 0)
+
+/**
+ * `pqforge_se_status` bit: the secure element is ready.
+ */
+#define PQFORGE_SE_STATUS_READY (1 << 1)
+
+/**
+ * `pqforge_se_status` bit: a rollback was detected; the SE is latched.
+ */
+#define PQFORGE_SE_STATUS_ROLLBACK_LATCHED (1 << 2)
+
+/**
  * Accelerator status values reported through the C ABI.
  */
 #define PQFORGE_ACCELERATOR_READY 0
@@ -316,6 +341,100 @@ struct pqforge_error_t pqforge_accelerator_shared_io_read(pqforge_accelerator_t 
                                                           uint32_t offset,
                                                           uint8_t *out,
                                                           uint32_t len);
+
+/**
+ * Reads one 32-bit word of the one-way OTP/eFuse array.
+ *
+ * Only public OTP regions may be read. The OTP map reserves words for
+ * root/helper material, device keys, and PUF secrets; those regions must
+ * never be read through this ABI. `word_index` must be below
+ * `PQFORGE_OTP_WORDS`.
+ *
+ * # Safety
+ *
+ * `out` must be non-null, aligned, and valid for writing one `uint32_t`.
+ */
+struct pqforge_error_t pqforge_otp_read(pqforge_accelerator_t handle,
+                                        uint32_t word_index,
+                                        uint32_t *out);
+
+/**
+ * Burns bits into one OTP word.
+ *
+ * Irreversible: OTP bits only go 0 -> 1, and a request that would clear a
+ * burned bit fails. The containing region must already be claimed and
+ * enabled. This entry point is for provisioning paths only; it must never be
+ * reachable from a host command protocol without quorum.
+ *
+ * # Safety
+ *
+ * `handle` must be a live accelerator handle from
+ * `pqforge_accelerator_create`; the handle is validated, but a caller must
+ * not rely on an arbitrary integer being accepted.
+ */
+struct pqforge_error_t pqforge_otp_burn(pqforge_accelerator_t handle,
+                                        uint32_t word_index,
+                                        uint32_t value);
+
+/**
+ * Reads one secure-element domain counter.
+ *
+ * `domain` must be below `PQFORGE_SE_DOMAIN_COUNT`. A counter below its OTP
+ * floor latches the SE and fails instead of returning the lower value.
+ *
+ * # Safety
+ *
+ * `out` must be non-null, aligned, and valid for writing one `uint32_t`.
+ */
+struct pqforge_error_t pqforge_se_counter_read(pqforge_accelerator_t handle,
+                                               uint8_t domain,
+                                               uint32_t *out);
+
+/**
+ * Advances one secure-element domain counter to `target`.
+ *
+ * `domain` must be below `PQFORGE_SE_DOMAIN_COUNT`. Counters never
+ * decrement: a target below the current value latches the SE and fails. On
+ * success `out` receives the new counter value.
+ *
+ * # Safety
+ *
+ * `out` must be non-null, aligned, and valid for writing one `uint32_t`.
+ */
+struct pqforge_error_t pqforge_se_counter_advance(pqforge_accelerator_t handle,
+                                                  uint8_t domain,
+                                                  uint32_t target,
+                                                  uint32_t *out);
+
+/**
+ * Raises one secure-element OTP floor.
+ *
+ * `domain` must be below `PQFORGE_SE_DOMAIN_COUNT`. Floors are one-way: they
+ * never decrease. A floor above the counter permanently rejects the older SE
+ * image, so callers must be sure before raising it.
+ *
+ * # Safety
+ *
+ * `handle` must be a live accelerator handle from
+ * `pqforge_accelerator_create`; the handle is validated, but a caller must
+ * not rely on an arbitrary integer being accepted.
+ */
+struct pqforge_error_t pqforge_se_set_otp_floor(pqforge_accelerator_t handle,
+                                                uint8_t domain,
+                                                uint32_t floor);
+
+/**
+ * Reports secure-element status bits.
+ *
+ * The bits are compared with `PQFORGE_SE_STATUS_PRESENT`,
+ * `PQFORGE_SE_STATUS_READY`, and `PQFORGE_SE_STATUS_ROLLBACK_LATCHED`. An
+ * absent secure element is an unsupported error, never a silent success.
+ *
+ * # Safety
+ *
+ * `out` must be non-null, aligned, and valid for writing one `uint8_t`.
+ */
+struct pqforge_error_t pqforge_se_status(pqforge_accelerator_t handle, uint8_t *out);
 
 #ifdef __cplusplus
 }  // extern "C"

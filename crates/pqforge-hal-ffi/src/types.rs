@@ -3,10 +3,26 @@
 use pqforge_hal_core::accelerator::Capabilities;
 use pqforge_hal_core::descriptor::{COMPLETION_WORDS, Completion, DESCRIPTOR_WORDS, Descriptor};
 use pqforge_hal_regs::Result;
-use pqforge_hal_regs::regs::{ABI_VERSION, DESCRIPTOR_SLOT_BYTES};
+use pqforge_hal_regs::regs::{
+    ABI_VERSION, DESCRIPTOR_SLOT_BYTES, OTP_BYTES, SE_DOMAIN_COUNT, SE_STATUS_PRESENT,
+    SE_STATUS_READY, SE_STATUS_ROLLBACK_LATCHED,
+};
 
 /// ABI version implemented by this library.
 pub const PQFORGE_ABI_VERSION: u32 = 1;
+
+/// Number of 32-bit words in the OTP/eFuse array.
+pub const PQFORGE_OTP_WORDS: u32 = 512;
+
+/// Number of secure-element counter domains; valid domains are below it.
+pub const PQFORGE_SE_DOMAIN_COUNT: u8 = 5;
+
+/// `pqforge_se_status` bit: the secure element is present.
+pub const PQFORGE_SE_STATUS_PRESENT: u8 = 1 << 0;
+/// `pqforge_se_status` bit: the secure element is ready.
+pub const PQFORGE_SE_STATUS_READY: u8 = 1 << 1;
+/// `pqforge_se_status` bit: a rollback was detected; the SE is latched.
+pub const PQFORGE_SE_STATUS_ROLLBACK_LATCHED: u8 = 1 << 2;
 
 /// Opaque accelerator handle.
 ///
@@ -164,6 +180,13 @@ impl PqforgeCapabilities {
 
 const _: () = assert!(PQFORGE_ABI_VERSION == ABI_VERSION);
 const _: () = assert!(core::mem::size_of::<PqforgeAccelerator>() == 8);
+
+const _: () = assert!(OTP_BYTES.is_multiple_of(4));
+const _: () = assert!(PQFORGE_OTP_WORDS == OTP_BYTES / 4);
+const _: () = assert!(PQFORGE_SE_DOMAIN_COUNT as u32 == SE_DOMAIN_COUNT);
+const _: () = assert!(PQFORGE_SE_STATUS_PRESENT == SE_STATUS_PRESENT as u8);
+const _: () = assert!(PQFORGE_SE_STATUS_READY == SE_STATUS_READY as u8);
+const _: () = assert!(PQFORGE_SE_STATUS_ROLLBACK_LATCHED == SE_STATUS_ROLLBACK_LATCHED as u8);
 
 const _: () = assert!(core::mem::size_of::<PqforgeDescriptor>() == DESCRIPTOR_WORDS * 4);
 const _: () = assert!(core::mem::size_of::<PqforgeDescriptor>() as u32 == DESCRIPTOR_SLOT_BYTES);

@@ -32,6 +32,10 @@ within this repository; none is a silicon, FIPS, or NASA certification claim.
 - **REG-R5**: Status codes shall keep their numeric values across releases.
 - **REG-R6**: `#[repr(C)]` blocks shall match their window sizes and sampled
   register offsets at compile time.
+- **REG-R9**: Register access metadata shall match each register's documented
+  semantics.
+- **REG-R10**: An added register block shall fit inside its window without
+  moving existing offsets or overlapping an existing region.
 
 ## MMIO (`MMIO-*`)
 
@@ -86,3 +90,8 @@ within this repository; none is a silicon, FIPS, or NASA certification claim.
 - **FFI-R7**: C layout shall match Rust via `_Static_assert` and compile-time
   Rust assertions.
 - **FFI-R8**: The checked-in header shall be reproducible from cbindgen.
+- **FFI-R9**: OTP reads shall be bounds-checked; burns shall be one-way and
+  require a claimed and enabled region.
+- **FFI-R10**: Secure-element domains shall be below five, counters and OTP
+  floors one-way, and a rollback shall latch and fail closed; an absent SE
+  shall be a typed error.

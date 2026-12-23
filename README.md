@@ -64,10 +64,11 @@ Base `0x3000_0000`, 64 KiB: CSR `0x0000` (4 KiB, with the 64-slot
 host-to-device descriptor ring at `0x0800`), mailbox `0x1000` (4 KiB, with
 payload RAM at `0x0100` and the 64-slot device-to-host completion ring at
 `0x0800`), instruction RAM `0x2000` (16 KiB), shared I/O `0x6000` (32 KiB),
-key vault `0xE000` (4 KiB), reserved `0xF000` (4 KiB, with the 2 KiB OTP/eFuse
-array at `0x0800`). `register_schema.toml` is the single source for the map;
-the Rust contract and `include/pqforge_hal_regs.hpp` are generated from it.
-See [`docs/interface-control.md`](docs/interface-control.md).
+key vault `0xE000` (4 KiB), reserved `0xF000` (4 KiB, with the secure-element
+register block at `0x008` and the 2 KiB OTP/eFuse array at `0x0800`).
+`register_schema.toml` is the single source for the map; the Rust contract and
+`include/pqforge_hal_regs.hpp` are generated from it. See
+[`docs/interface-control.md`](docs/interface-control.md).
 
 ## Guarantees
 
@@ -100,7 +101,7 @@ See [`docs/interface-control.md`](docs/interface-control.md).
 | Gate | Evidence |
 | --- | --- |
 | Format / lint | `cargo fmt --check`, clippy `-D warnings` (60-line function threshold) |
-| Tests | 50 tests across five crates (11 regs, 5 mmio, 15 core, 13 transport, 6 FFI) |
+| Tests | 74 tests across five crates (17 regs, 5 mmio, 15 core, 22 transport, 15 FFI) |
 | Kani | 5/5 harnesses for ring and failover (`kani/`) |
 | RISC-V `no_std` | regs, mmio, core build for `riscv32imac-unknown-none-elf` |
 | Size budget | regs 338/2048 B, mmio 287/2048 B, core 502/4096 B `.text` |

@@ -135,10 +135,10 @@ pub const CTRL_IRQ_ENABLE: u32 = 1 << 2;
 /// `CSR_CTRL.ZEROIZE`: bit 3.
 pub const CTRL_ZEROIZE: u32 = 1 << 3;
 
-/// Status register.
+/// Read-only hardware status register.
 pub const CSR_STATUS: u32 = 0x0000_0004;
 /// Access policy of `CSR_STATUS`.
-pub const CSR_STATUS_ACCESS: Access = Access::ReadWrite;
+pub const CSR_STATUS_ACCESS: Access = Access::ReadOnly;
 /// `CSR_STATUS.READY`: bit 0.
 pub const STATUS_READY: u32 = 1 << 0;
 /// `CSR_STATUS.BUSY`: bit 1.
@@ -260,10 +260,10 @@ pub const MAILBOX_RESPONSE: u32 = 0x0000_0004;
 /// Access policy of `MAILBOX_RESPONSE`.
 pub const MAILBOX_RESPONSE_ACCESS: Access = Access::ReadWrite;
 
-/// Mailbox status.
+/// Read-only mailbox FIFO status.
 pub const MAILBOX_STATUS: u32 = 0x0000_0008;
 /// Access policy of `MAILBOX_STATUS`.
-pub const MAILBOX_STATUS_ACCESS: Access = Access::ReadWrite;
+pub const MAILBOX_STATUS_ACCESS: Access = Access::ReadOnly;
 /// `MAILBOX_STATUS.EMPTY`: bit 0.
 pub const MAILBOX_STATUS_EMPTY: u32 = 1 << 0;
 /// `MAILBOX_STATUS.FULL`: bit 1.
@@ -304,10 +304,10 @@ pub const SHARED_IO_CAPACITY: u32 = 0x0000_000C;
 /// Access policy of `SHARED_IO_CAPACITY`.
 pub const SHARED_IO_CAPACITY_ACCESS: Access = Access::ReadWrite;
 
-/// Write-only key material register.
+/// Write-only key material register. A read never returns staged key bytes.
 pub const KEY_VAULT_DATA: u32 = 0x0000_0000;
 /// Access policy of `KEY_VAULT_DATA`.
-pub const KEY_VAULT_DATA_ACCESS: Access = Access::ReadWrite;
+pub const KEY_VAULT_DATA_ACCESS: Access = Access::WriteOnly;
 
 /// Key slot index.
 pub const KEY_VAULT_INDEX: u32 = 0x0000_0004;
@@ -343,7 +343,48 @@ pub const RESERVED_SCRATCH_ACCESS: Access = Access::ReadWrite;
 /// Read-only window magic value.
 pub const RESERVED_MAGIC: u32 = 0x0000_0004;
 /// Access policy of `RESERVED_MAGIC`.
-pub const RESERVED_MAGIC_ACCESS: Access = Access::ReadWrite;
+pub const RESERVED_MAGIC_ACCESS: Access = Access::ReadOnly;
+
+/// Secure-element status. PRESENT and READY are hardware state; ROLLBACK_LATCHED is sticky until reset.
+pub const SE_STATUS: u32 = 0x0000_0008;
+/// Access policy of `SE_STATUS`.
+pub const SE_STATUS_ACCESS: Access = Access::ReadOnly;
+/// `SE_STATUS.PRESENT`: bit 0.
+pub const SE_STATUS_PRESENT: u32 = 1 << 0;
+/// `SE_STATUS.READY`: bit 1.
+pub const SE_STATUS_READY: u32 = 1 << 1;
+/// `SE_STATUS.ROLLBACK_LATCHED`: bit 2.
+pub const SE_STATUS_ROLLBACK_LATCHED: u32 = 1 << 2;
+
+/// Secure-element domain selector. Values at or above SE_DOMAIN_COUNT are rejected.
+pub const SE_DOMAIN: u32 = 0x0000_000C;
+/// Access policy of `SE_DOMAIN`.
+pub const SE_DOMAIN_ACCESS: Access = Access::ReadWrite;
+
+/// Monotonic counter value of the selected domain.
+pub const SE_COUNTER: u32 = 0x0000_0010;
+/// Access policy of `SE_COUNTER`.
+pub const SE_COUNTER_ACCESS: Access = Access::ReadOnly;
+
+/// Write-to-advance target for the selected domain. Counters never decrement.
+pub const SE_COUNTER_TARGET: u32 = 0x0000_0014;
+/// Access policy of `SE_COUNTER_TARGET`.
+pub const SE_COUNTER_TARGET_ACCESS: Access = Access::WriteOnly;
+
+/// Write-to-burn OTP floor for the selected domain. Floors are one-way and never decrease.
+pub const SE_OTP_FLOOR: u32 = 0x0000_0018;
+/// Access policy of `SE_OTP_FLOOR`.
+pub const SE_OTP_FLOOR_ACCESS: Access = Access::WriteOnly;
+
+/// Current OTP floor of the selected domain.
+pub const SE_OTP_FLOOR_VALUE: u32 = 0x0000_001C;
+/// Access policy of `SE_OTP_FLOOR_VALUE`.
+pub const SE_OTP_FLOOR_VALUE_ACCESS: Access = Access::ReadOnly;
+
+/// Status code of the last secure-element operation; zero after success.
+pub const SE_ERROR: u32 = 0x0000_0020;
+/// Access policy of `SE_ERROR`.
+pub const SE_ERROR_ACCESS: Access = Access::ReadOnly;
 
 // ---------------------------------------------------------------------------
 // ABI and policy constants
@@ -389,6 +430,8 @@ pub const WATCHDOG_MIN_TICKS: u32 = 0x0000_0010;
 pub const WATCHDOG_TIMEOUT_TICKS: u32 = 0x0000_0400;
 /// Value written to FAULT_INJECT_DIAG to arm non-production fault injection; refused when the production lock is set.
 pub const FAULT_INJECT_UNLOCK_MAGIC: u32 = 0x4649_554C;
+/// Number of secure-element counter domains; valid domain values are less than SE_DOMAIN_COUNT.
+pub const SE_DOMAIN_COUNT: u32 = 0x0000_0005;
 
 // ---------------------------------------------------------------------------
 // Rings, payload RAM, and one-way storage
@@ -599,8 +642,22 @@ pub struct ReservedBlock {
     pub scratch: u32,
     /// `magic`.
     pub magic: u32,
+    /// `se_status`.
+    pub se_status: u32,
+    /// `se_domain`.
+    pub se_domain: u32,
+    /// `se_counter`.
+    pub se_counter: u32,
+    /// `se_counter_target`.
+    pub se_counter_target: u32,
+    /// `se_otp_floor`.
+    pub se_otp_floor: u32,
+    /// `se_otp_floor_value`.
+    pub se_otp_floor_value: u32,
+    /// `se_error`.
+    pub se_error: u32,
     /// Reserved.
-    pub reserved_0: [u8; 2040],
+    pub reserved_0: [u8; 2012],
     /// `otp`.
     pub otp: [u8; OTP_BYTES as usize],
 }
@@ -608,6 +665,13 @@ pub struct ReservedBlock {
 const _: () = assert!(core::mem::size_of::<ReservedBlock>() == RESERVED_WINDOW_BYTES as usize);
 const _: () = assert!(core::mem::offset_of!(ReservedBlock, scratch) == 0);
 const _: () = assert!(core::mem::offset_of!(ReservedBlock, magic) == 4);
+const _: () = assert!(core::mem::offset_of!(ReservedBlock, se_status) == 8);
+const _: () = assert!(core::mem::offset_of!(ReservedBlock, se_domain) == 12);
+const _: () = assert!(core::mem::offset_of!(ReservedBlock, se_counter) == 16);
+const _: () = assert!(core::mem::offset_of!(ReservedBlock, se_counter_target) == 20);
+const _: () = assert!(core::mem::offset_of!(ReservedBlock, se_otp_floor) == 24);
+const _: () = assert!(core::mem::offset_of!(ReservedBlock, se_otp_floor_value) == 28);
+const _: () = assert!(core::mem::offset_of!(ReservedBlock, se_error) == 32);
 const _: () = assert!(core::mem::offset_of!(ReservedBlock, otp) == 2048);
 
 // ---------------------------------------------------------------------------

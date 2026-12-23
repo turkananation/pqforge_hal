@@ -32,10 +32,12 @@ pqforge-hal-core / pqforge-hal-transport; PqforgeError { code, detail }
 
 - `error::{PqforgeError, PQFORGE_*}`.
 - `types::{PqforgeAccelerator, PqforgeDescriptor, PqforgeCompletion,
-  PqforgeCapabilities, PQFORGE_ABI_VERSION, PQFORGE_ACCELERATOR_*}`.
+  PqforgeCapabilities, PQFORGE_ABI_VERSION, PQFORGE_ACCELERATOR_*,
+  PQFORGE_OTP_WORDS, PQFORGE_SE_DOMAIN_COUNT, PQFORGE_SE_STATUS_*}`.
 - `ffi`: `pqforge_hal_abi_version`, `pqforge_accelerator_{create, destroy,
   capabilities, status, submit, ring_push, ring_pop, ring_len, zeroize,
-  shared_io_write, shared_io_read}`.
+  shared_io_write, shared_io_read}`, `pqforge_otp_{read, burn}`, and
+  `pqforge_se_{counter_read, counter_advance, set_otp_floor, status}`.
 - `handle::{HandleTable, Entry}` (implementation detail, `pub(crate)` members).
 
 ## 4. State machine and invariants
@@ -48,6 +50,11 @@ pqforge-hal-core / pqforge-hal-transport; PqforgeError { code, detail }
 - All shared state is behind one `Mutex`; poison is recovered, never unwrapped.
 - Errors cross the ABI as `PqforgeError { code, detail }` with stable
   `code` values; `detail` is explicitly non-stable.
+- OTP burns only set bits and require a claimed and enabled region; a refused
+  burn leaves the word unchanged.
+- SE counters and OTP floors only increase; a counter below its floor or a
+  decreasing target latches the SE and every later operation fails closed.
+  An absent SE is a typed error, never a silent success.
 
 ## 5. Unsafe justification
 
@@ -73,6 +80,8 @@ pqforge-hal-core / pqforge-hal-transport; PqforgeError { code, detail }
 | FFI-R6 | Shared I/O copies both directions and rejects null | `tests/ffi_roundtrip.rs::shared_io_roundtrips_through_the_c_abi` |
 | FFI-R7 | C layout matches Rust | `tests/ffi_header_smoke.c` `_Static_assert`s, `types.rs` const assertions |
 | FFI-R8 | Header is reproducible | `scripts/check-headers.sh` cbindgen diff |
+| FFI-R9 | OTP reads are bounds-checked and burns one-way and region-gated | `tests/otp_se.rs::{otp_burn_is_one_way_and_readable_back, otp_burn_requires_a_claimed_and_enabled_region, otp_rejects_null_out_bad_handles_and_out_of_range_words}` |
+| FFI-R10 | SE domains, one-way counters/floors, latch, and absence are enforced | `tests/otp_se.rs::se_*`, `ffi::tests::an_absent_secure_element_is_a_typed_error` |
 
 ## 7. Residual risks and claim limits
 

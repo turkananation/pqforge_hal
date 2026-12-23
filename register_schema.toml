@@ -91,7 +91,8 @@ bits = { START = 0, RESET = 1, IRQ_ENABLE = 2, ZEROIZE = 3 }
 name = "CSR_STATUS"
 window = "csr"
 offset = 0x004
-description = "Status register."
+access = "ro"
+description = "Read-only hardware status register."
 bit_prefix = "STATUS"
 bits = { READY = 0, BUSY = 1, DONE = 2, FAULT = 3, KEY_VAULT_LOCKED = 4 }
 
@@ -214,7 +215,8 @@ description = "Device-to-host response FIFO."
 name = "MAILBOX_STATUS"
 window = "mailbox"
 offset = 0x008
-description = "Mailbox status."
+access = "ro"
+description = "Read-only mailbox FIFO status."
 bit_prefix = "MAILBOX_STATUS"
 bits = { EMPTY = 0, FULL = 1 }
 
@@ -266,7 +268,8 @@ description = "Shared I/O capacity in bytes."
 name = "KEY_VAULT_DATA"
 window = "key_vault"
 offset = 0x000
-description = "Write-only key material register."
+access = "wo"
+description = "Write-only key material register. A read never returns staged key bytes."
 
 [[registers]]
 name = "KEY_VAULT_INDEX"
@@ -304,7 +307,66 @@ description = "Scratch register used by bring-up tests."
 name = "RESERVED_MAGIC"
 window = "reserved"
 offset = 0x004
+access = "ro"
 description = "Read-only window magic value."
+
+# --- Secure-element registers (additive, ABI 1) -----------------------------
+# These occupy reserved window offsets between RESERVED_MAGIC and the OTP
+# array. Existing register offsets, window sizes, and the OTP offset are
+# unchanged, so this is an additive change inside ABI 1. The block is a
+# register contract only: the SE peripheral behind it is not part of the
+# current simulated accelerator.
+
+[[registers]]
+name = "SE_STATUS"
+window = "reserved"
+offset = 0x008
+access = "ro"
+description = "Secure-element status. PRESENT and READY are hardware state; ROLLBACK_LATCHED is sticky until reset."
+bit_prefix = "SE_STATUS"
+bits = { PRESENT = 0, READY = 1, ROLLBACK_LATCHED = 2 }
+
+[[registers]]
+name = "SE_DOMAIN"
+window = "reserved"
+offset = 0x00C
+access = "rw"
+description = "Secure-element domain selector. Values at or above SE_DOMAIN_COUNT are rejected."
+
+[[registers]]
+name = "SE_COUNTER"
+window = "reserved"
+offset = 0x010
+access = "ro"
+description = "Monotonic counter value of the selected domain."
+
+[[registers]]
+name = "SE_COUNTER_TARGET"
+window = "reserved"
+offset = 0x014
+access = "wo"
+description = "Write-to-advance target for the selected domain. Counters never decrement."
+
+[[registers]]
+name = "SE_OTP_FLOOR"
+window = "reserved"
+offset = 0x018
+access = "wo"
+description = "Write-to-burn OTP floor for the selected domain. Floors are one-way and never decrease."
+
+[[registers]]
+name = "SE_OTP_FLOOR_VALUE"
+window = "reserved"
+offset = 0x01C
+access = "ro"
+description = "Current OTP floor of the selected domain."
+
+[[registers]]
+name = "SE_ERROR"
+window = "reserved"
+offset = 0x020
+access = "ro"
+description = "Status code of the last secure-element operation; zero after success."
 
 # ---------------------------------------------------------------------------
 # Types used by rings and blocks.
@@ -555,6 +617,34 @@ name = "magic"
 register = "RESERVED_MAGIC"
 
 [[blocks.fields]]
+name = "se_status"
+register = "SE_STATUS"
+
+[[blocks.fields]]
+name = "se_domain"
+register = "SE_DOMAIN"
+
+[[blocks.fields]]
+name = "se_counter"
+register = "SE_COUNTER"
+
+[[blocks.fields]]
+name = "se_counter_target"
+register = "SE_COUNTER_TARGET"
+
+[[blocks.fields]]
+name = "se_otp_floor"
+register = "SE_OTP_FLOOR"
+
+[[blocks.fields]]
+name = "se_otp_floor_value"
+register = "SE_OTP_FLOOR_VALUE"
+
+[[blocks.fields]]
+name = "se_error"
+register = "SE_ERROR"
+
+[[blocks.fields]]
 name = "otp"
 region = "otp"
 
@@ -611,6 +701,11 @@ description = "Ticks after the last accepted kick at which the watchdog expires.
 name = "FAULT_INJECT_UNLOCK_MAGIC"
 value = 0x4649_554C
 description = "Value written to FAULT_INJECT_DIAG to arm non-production fault injection; refused when the production lock is set."
+
+[[constants]]
+name = "SE_DOMAIN_COUNT"
+value = 5
+description = "Number of secure-element counter domains; valid domain values are less than SE_DOMAIN_COUNT."
 
 [instruction]
 count = 1024

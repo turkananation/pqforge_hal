@@ -26,7 +26,7 @@ Base `0x3000_0000`, total 64 KiB.
 | Instruction RAM | `0x2000` | 16384 | 1024 × 16-byte instructions |
 | Shared I/O | `0x6000` | 32768 | Host-visible; **no secrets** |
 | Key vault | `0xE000` | 4096 | Write-only key material |
-| Reserved | `0xF000` | 4096 | Bring-up/test; OTP/eFuse `0x0800` |
+| Reserved | `0xF000` | 4096 | Bring-up/test; SE block `0x008`; OTP/eFuse `0x0800` |
 
 ## Rings and one-way storage
 
@@ -57,10 +57,50 @@ provisioning state cannot alias packet payload RAM.
 | `0x020` | `COMPLETION_ADDR` | RW | completion ring base |
 | `0x0FC` | `VERSION` | RO | hardware ID `0x5046` in bits 31..16, ABI in 15..0 |
 
-Other windows: mailbox `COMMAND`/`RESPONSE`/`STATUS`/`DEPTH` at `0x000`–`0x00C`;
-shared I/O `DATA`/`LENGTH`/`STATUS`/`CAPACITY` at `0x000`–`0x00C`; key vault
-`DATA`/`INDEX`/`COMMIT`/`STATUS`/`ZEROIZE` at `0x000`–`0x010`; reserved
-`SCRATCH`/`MAGIC` (`0x5046_0010`) at `0x000`–`0x004`.
+Other windows: mailbox `COMMAND`/`RESPONSE`/`STATUS`/`DEPTH` at `0x000`–`0x00C`
+(`STATUS` is read-only); shared I/O `DATA`/`LENGTH`/`STATUS`/`CAPACITY` at
+`0x000`–`0x00C`; key vault `DATA`/`INDEX`/`COMMIT`/`STATUS`/`ZEROIZE` at
+`0x000`–`0x010` (`DATA` is write-only and never returns staged key material).
+
+## Reserved window registers
+
+The secure-element block occupies previously reserved words of the reserved
+window. No existing offset moved and the OTP array stays at `0x0800`, so this
+is an additive change inside ABI 1.
+
+| Offset | Name | Access | Notes |
+| ---: | --- | --- | --- |
+| `0x000` | `SCRATCH` | RW | bring-up scratch |
+| `0x004` | `MAGIC` | RO | `0x5046_0010` |
+| `0x008` | `SE_STATUS` | RO | bits: `PRESENT` 0, `READY` 1, `ROLLBACK_LATCHED` 2 |
+| `0x00C` | `SE_DOMAIN` | RW | domain selector, values `< 5` |
+| `0x010` | `SE_COUNTER` | RO | counter of the selected domain |
+| `0x014` | `SE_COUNTER_TARGET` | WO | write-to-advance target; counters never decrement |
+| `0x018` | `SE_OTP_FLOOR` | WO | write-to-burn floor; floors never decrease |
+| `0x01C` | `SE_OTP_FLOOR_VALUE` | RO | current floor of the selected domain |
+| `0x020` | `SE_ERROR` | RO | status of the last SE operation |
+| `0x800` | OTP/eFuse | one-way | 512 words; bits only go 0 -> 1 |
+
+The register block is the hardware contract; the SE peripheral behind it is
+not part of the current simulated accelerator, so `pqforge-hal-transport`
+models the counter/floor/latch behavior instead of the register file.
+
+## OTP and secure-element C ABI
+
+| Function | Contract |
+| --- | --- |
+| `pqforge_otp_read` | `word_index < PQFORGE_OTP_WORDS`; only public OTP regions may be read |
+| `pqforge_otp_burn` | irreversible 0 -> 1 burn; requires a claimed and enabled region; provisioning paths only |
+| `pqforge_se_counter_read` | `domain < PQFORGE_SE_DOMAIN_COUNT`; a counter below its floor latches |
+| `pqforge_se_counter_advance` | monotonic; a decreasing target latches; returns the new value |
+| `pqforge_se_set_otp_floor` | one-way floor; a floor above the counter rejects the older SE image |
+| `pqforge_se_status` | status bits; an absent SE is a typed error, never success |
+
+OTP words for root/helper material, device keys, and PUF secrets are secret:
+callers must never read them out. The claim/enable bitmap (OTP words 256 and
+257) is mirrored from the firmware `OtpMap` interface so a burn cannot touch an
+unclaimed or disabled region; OTP ownership is still an open convergence item
+between the firmware map and this register contract.
 
 ## Descriptor words (32 bytes)
 

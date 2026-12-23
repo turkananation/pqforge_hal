@@ -191,6 +191,97 @@ fn otp_is_outside_the_mailbox_window() {
 }
 
 #[test]
+fn register_access_policies_match_their_documented_semantics() {
+    use crate::regs::Access;
+
+    assert_eq!(regs::CSR_STATUS_ACCESS, Access::ReadOnly);
+    assert_eq!(regs::MAILBOX_STATUS_ACCESS, Access::ReadOnly);
+    assert_eq!(regs::KEY_VAULT_DATA_ACCESS, Access::WriteOnly);
+    assert_eq!(regs::RESERVED_MAGIC_ACCESS, Access::ReadOnly);
+}
+
+#[test]
+fn secure_element_registers_are_ordered_before_the_otp() {
+    use crate::regs::Access;
+
+    let offsets = [
+        regs::SE_STATUS,
+        regs::SE_DOMAIN,
+        regs::SE_COUNTER,
+        regs::SE_COUNTER_TARGET,
+        regs::SE_OTP_FLOOR,
+        regs::SE_OTP_FLOOR_VALUE,
+        regs::SE_ERROR,
+    ];
+    let mut previous = regs::RESERVED_MAGIC;
+    for offset in offsets {
+        assert_eq!(offset % 4, 0, "SE register {offset:#x} is not word aligned");
+        assert!(offset > previous, "SE registers must be ascending");
+        previous = offset;
+    }
+
+    assert_eq!(regs::SE_DOMAIN_COUNT, 5);
+    assert_eq!(regs::SE_STATUS_PRESENT, 1);
+    assert_eq!(regs::SE_STATUS_READY, 2);
+    assert_eq!(regs::SE_STATUS_ROLLBACK_LATCHED, 4);
+
+    assert_eq!(regs::SE_STATUS_ACCESS, Access::ReadOnly);
+    assert_eq!(regs::SE_DOMAIN_ACCESS, Access::ReadWrite);
+    assert_eq!(regs::SE_COUNTER_ACCESS, Access::ReadOnly);
+    assert_eq!(regs::SE_COUNTER_TARGET_ACCESS, Access::WriteOnly);
+    assert_eq!(regs::SE_OTP_FLOOR_ACCESS, Access::WriteOnly);
+    assert_eq!(regs::SE_OTP_FLOOR_VALUE_ACCESS, Access::ReadOnly);
+    assert_eq!(regs::SE_ERROR_ACCESS, Access::ReadOnly);
+
+    assert_eq!(
+        RESERVED.address(regs::SE_STATUS),
+        Ok(ACCELERATOR_BASE + 0xF008)
+    );
+    assert_eq!(
+        RESERVED.address(regs::SE_ERROR),
+        Ok(ACCELERATOR_BASE + 0xF020)
+    );
+}
+
+#[test]
+fn reserved_block_fields_match_the_se_register_schema() {
+    use crate::layout::ReservedBlock;
+
+    assert_eq!(
+        core::mem::offset_of!(ReservedBlock, se_status),
+        regs::SE_STATUS as usize
+    );
+    assert_eq!(
+        core::mem::offset_of!(ReservedBlock, se_domain),
+        regs::SE_DOMAIN as usize
+    );
+    assert_eq!(
+        core::mem::offset_of!(ReservedBlock, se_counter),
+        regs::SE_COUNTER as usize
+    );
+    assert_eq!(
+        core::mem::offset_of!(ReservedBlock, se_counter_target),
+        regs::SE_COUNTER_TARGET as usize
+    );
+    assert_eq!(
+        core::mem::offset_of!(ReservedBlock, se_otp_floor),
+        regs::SE_OTP_FLOOR as usize
+    );
+    assert_eq!(
+        core::mem::offset_of!(ReservedBlock, se_otp_floor_value),
+        regs::SE_OTP_FLOOR_VALUE as usize
+    );
+    assert_eq!(
+        core::mem::offset_of!(ReservedBlock, se_error),
+        regs::SE_ERROR as usize
+    );
+    assert_eq!(
+        core::mem::offset_of!(ReservedBlock, otp),
+        regs::OTP_OFFSET as usize
+    );
+}
+
+#[test]
 fn block_fields_match_the_register_schema() {
     assert_eq!(
         core::mem::offset_of!(crate::layout::CsrBlock, version),

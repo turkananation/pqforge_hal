@@ -56,7 +56,7 @@ Base address `0x3000_0000`, 64 KiB total.
 | Instruction RAM | `0x2000` | 16 KiB | Accelerator microcode |
 | Shared I/O | `0x6000` | 32 KiB | Host-visible input/output; no secrets |
 | Key vault | `0xE000` | 4 KiB | Write-only key material; hardware zeroize |
-| Reserved | `0xF000` | 4 KiB | Bring-up/test at `0x0000`; OTP/eFuse array at `0x0800` (2 KiB) |
+| Reserved | `0xF000` | 4 KiB | Bring-up/test at `0x0000`; SE register block at `0x0008`; OTP/eFuse array at `0x0800` (2 KiB) |
 
 `register_schema.toml` is the single source of truth for this map, the register
 offsets, and the ring geometry. `scripts/generate-register-schema.sh` emits the

@@ -37,8 +37,9 @@ typed error instead of wrapping or panicking.
   `#[repr(C)]` eight-byte `Error`.
 - `bits::{mask, is_set, set, field, insert}`.
 - `regs`: CSR, mailbox, instruction RAM, shared I/O, key vault, and reserved
-  window register offsets plus bit masks; host-to-device and device-to-host ring
-  geometry, mailbox payload, and OTP/eFuse offsets.
+  window register offsets plus bit masks (including the `SE_*` secure-element
+  block); host-to-device and device-to-host ring geometry, mailbox payload, and
+  OTP/eFuse offsets.
 - `layout::{Window, WINDOWS, CSR, MAILBOX, INSTRUCTION, SHARED_IO, KEY_VAULT,
   RESERVED, CsrBlock, MailboxBlock, Instruction, InstructionRam,
   SharedIoBlock, KeyVaultBlock, ReservedBlock}`.
@@ -58,6 +59,9 @@ The crate is stateless. Invariants:
   completion); the OTP/eFuse array never lies inside the mailbox window.
 - `register_schema.toml` is the single source; generated Rust and C++ files are
   checked for drift in CI.
+- The SE register block lies inside the reserved window before the OTP array,
+  and access metadata matches documented semantics (write-only key material,
+  read-only magic and status registers).
 - Bit operations reject positions and shifts of 32 or greater.
 - Address computation uses checked arithmetic and never wraps.
 
@@ -78,6 +82,8 @@ nothing.
 | REG-R6 | Block layouts match the memory map | compile-time `size_of`/`offset_of` assertions in `layout.rs` |
 | REG-R7 | Generated Rust and C++ register files match the schema | `scripts/check-register-schema.sh` |
 | REG-R8 | Rings hold real ABI entries and OTP is outside the mailbox window | `tests::{rings_are_sized_for_real_abi_entries, otp_is_outside_the_mailbox_window}` |
+| REG-R9 | Register access metadata matches documented semantics | `tests::register_access_policies_match_their_documented_semantics` |
+| REG-R10 | The SE block fits before the OTP without moving offsets | `tests::{secure_element_registers_are_ordered_before_the_otp, reserved_block_fields_match_the_se_register_schema}` |
 
 ## 7. Residual risks and claim limits
 

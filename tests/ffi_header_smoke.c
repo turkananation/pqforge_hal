@@ -25,6 +25,11 @@ _Static_assert(offsetof(pqforge_capabilities_t, reserved) == 14, "capabilities r
 
 _Static_assert(sizeof(pqforge_accelerator_t) == 8, "handle must be 64 bits");
 _Static_assert(PQFORGE_OK == 0, "success status must be zero");
+_Static_assert(PQFORGE_OTP_WORDS == 512, "OTP must be 512 words");
+_Static_assert(PQFORGE_SE_DOMAIN_COUNT == 5, "SE domain count");
+_Static_assert(PQFORGE_SE_STATUS_PRESENT == 1, "SE present bit");
+_Static_assert(PQFORGE_SE_STATUS_READY == 2, "SE ready bit");
+_Static_assert(PQFORGE_SE_STATUS_ROLLBACK_LATCHED == 4, "SE rollback latch bit");
 
 int main(void) {
     pqforge_accelerator_t handle = 0;
@@ -82,6 +87,29 @@ int main(void) {
     error = pqforge_accelerator_ring_pop(handle, &completion);
     assert(error.code == PQFORGE_OK);
     assert(completion.sequence == 2);
+
+    uint32_t otp_word = 0xFFFFFFFFu;
+    error = pqforge_otp_read(handle, 0, &otp_word);
+    assert(error.code == PQFORGE_OK);
+    assert(otp_word == 0);
+    assert(pqforge_otp_read(handle, PQFORGE_OTP_WORDS, &otp_word).code ==
+           PQFORGE_OUT_OF_RANGE);
+    assert(pqforge_otp_read(handle, 0, NULL).code == PQFORGE_INVALID_ARGUMENT);
+
+    uint8_t se_status = 0;
+    error = pqforge_se_status(handle, &se_status);
+    assert(error.code == PQFORGE_OK);
+    assert((se_status & PQFORGE_SE_STATUS_PRESENT) != 0);
+    assert((se_status & PQFORGE_SE_STATUS_READY) != 0);
+
+    uint32_t se_counter = 0;
+    error = pqforge_se_counter_read(handle, 0, &se_counter);
+    assert(error.code == PQFORGE_OK);
+    assert(se_counter == 0);
+    error = pqforge_se_counter_advance(handle, 0, 3, &se_counter);
+    assert(error.code == PQFORGE_OK);
+    assert(se_counter == 3);
+    assert(pqforge_se_set_otp_floor(handle, 0, 3).code == PQFORGE_OK);
 
     assert(pqforge_accelerator_zeroize(handle).code == PQFORGE_OK);
     assert(pqforge_accelerator_destroy(handle).code == PQFORGE_OK);

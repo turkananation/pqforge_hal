@@ -268,3 +268,182 @@ pub unsafe extern "C" fn pqforge_accelerator_shared_io_read(
         entry.accelerator.read_shared_io(offset, output)
     }))
 }
+
+/// Reads one 32-bit word of the one-way OTP/eFuse array.
+///
+/// Only public OTP regions may be read. The OTP map reserves words for
+/// root/helper material, device keys, and PUF secrets; those regions must
+/// never be read through this ABI. `word_index` must be below
+/// `PQFORGE_OTP_WORDS`.
+///
+/// # Safety
+///
+/// `out` must be non-null, aligned, and valid for writing one `uint32_t`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pqforge_otp_read(
+    handle: PqforgeAccelerator,
+    word_index: u32,
+    out: *mut u32,
+) -> PqforgeError {
+    if out.is_null() {
+        return PqforgeError::invalid_argument(DETAIL_NULL_POINTER);
+    }
+    let result = with_entry(handle, |entry| entry.accelerator.otp_read(word_index));
+    // SAFETY: `out` was checked non-null and is valid for one write per the C
+    // contract.
+    unsafe { write_result(result, out) }
+}
+
+/// Burns bits into one OTP word.
+///
+/// Irreversible: OTP bits only go 0 -> 1, and a request that would clear a
+/// burned bit fails. The containing region must already be claimed and
+/// enabled. This entry point is for provisioning paths only; it must never be
+/// reachable from a host command protocol without quorum.
+///
+/// # Safety
+///
+/// `handle` must be a live accelerator handle from
+/// `pqforge_accelerator_create`; the handle is validated, but a caller must
+/// not rely on an arbitrary integer being accepted.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pqforge_otp_burn(
+    handle: PqforgeAccelerator,
+    word_index: u32,
+    value: u32,
+) -> PqforgeError {
+    to_c(with_entry(handle, |entry| {
+        entry.accelerator.otp_burn(word_index, value)
+    }))
+}
+
+/// Reads one secure-element domain counter.
+///
+/// `domain` must be below `PQFORGE_SE_DOMAIN_COUNT`. A counter below its OTP
+/// floor latches the SE and fails instead of returning the lower value.
+///
+/// # Safety
+///
+/// `out` must be non-null, aligned, and valid for writing one `uint32_t`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pqforge_se_counter_read(
+    handle: PqforgeAccelerator,
+    domain: u8,
+    out: *mut u32,
+) -> PqforgeError {
+    if out.is_null() {
+        return PqforgeError::invalid_argument(DETAIL_NULL_POINTER);
+    }
+    let result = with_entry(handle, |entry| entry.accelerator.se_counter_read(domain));
+    // SAFETY: `out` was checked non-null and is valid for one write per the C
+    // contract.
+    unsafe { write_result(result, out) }
+}
+
+/// Advances one secure-element domain counter to `target`.
+///
+/// `domain` must be below `PQFORGE_SE_DOMAIN_COUNT`. Counters never
+/// decrement: a target below the current value latches the SE and fails. On
+/// success `out` receives the new counter value.
+///
+/// # Safety
+///
+/// `out` must be non-null, aligned, and valid for writing one `uint32_t`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pqforge_se_counter_advance(
+    handle: PqforgeAccelerator,
+    domain: u8,
+    target: u32,
+    out: *mut u32,
+) -> PqforgeError {
+    if out.is_null() {
+        return PqforgeError::invalid_argument(DETAIL_NULL_POINTER);
+    }
+    let result = with_entry(handle, |entry| {
+        entry.accelerator.se_counter_advance(domain, target)
+    });
+    // SAFETY: `out` was checked non-null and is valid for one write per the C
+    // contract.
+    unsafe { write_result(result, out) }
+}
+
+/// Raises one secure-element OTP floor.
+///
+/// `domain` must be below `PQFORGE_SE_DOMAIN_COUNT`. Floors are one-way: they
+/// never decrease. A floor above the counter permanently rejects the older SE
+/// image, so callers must be sure before raising it.
+///
+/// # Safety
+///
+/// `handle` must be a live accelerator handle from
+/// `pqforge_accelerator_create`; the handle is validated, but a caller must
+/// not rely on an arbitrary integer being accepted.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pqforge_se_set_otp_floor(
+    handle: PqforgeAccelerator,
+    domain: u8,
+    floor: u32,
+) -> PqforgeError {
+    to_c(with_entry(handle, |entry| {
+        entry.accelerator.se_set_otp_floor(domain, floor)
+    }))
+}
+
+/// Reports secure-element status bits.
+///
+/// The bits are compared with `PQFORGE_SE_STATUS_PRESENT`,
+/// `PQFORGE_SE_STATUS_READY`, and `PQFORGE_SE_STATUS_ROLLBACK_LATCHED`. An
+/// absent secure element is an unsupported error, never a silent success.
+///
+/// # Safety
+///
+/// `out` must be non-null, aligned, and valid for writing one `uint8_t`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pqforge_se_status(
+    handle: PqforgeAccelerator,
+    out: *mut u8,
+) -> PqforgeError {
+    if out.is_null() {
+        return PqforgeError::invalid_argument(DETAIL_NULL_POINTER);
+    }
+    let result = with_entry(handle, |entry| entry.accelerator.se_status());
+    // SAFETY: `out` was checked non-null and is valid for one write per the C
+    // contract.
+    unsafe { write_result(result, out) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::error::PQFORGE_UNSUPPORTED;
+
+    #[test]
+    fn an_absent_secure_element_is_a_typed_error() -> pqforge_hal_regs::Result<()> {
+        let handle = handle::create()?;
+        handle::with_entry(handle, |entry| {
+            entry.accelerator.set_secure_element_present(false);
+            Ok(())
+        })?;
+
+        let mut status = 0_u8;
+        // SAFETY: `status` is a live stack value valid for one write.
+        let error = unsafe { pqforge_se_status(handle, &mut status) };
+        assert_eq!(error.code, PQFORGE_UNSUPPORTED);
+
+        let mut counter = 0_u32;
+        // SAFETY: `counter` is a live stack value valid for one write.
+        let error = unsafe { pqforge_se_counter_read(handle, 0, &mut counter) };
+        assert_eq!(error.code, PQFORGE_UNSUPPORTED);
+
+        // SAFETY: `counter` is a live stack value valid for one write.
+        let error = unsafe { pqforge_se_counter_advance(handle, 0, 1, &mut counter) };
+        assert_eq!(error.code, PQFORGE_UNSUPPORTED);
+
+        // SAFETY: `handle` is live for the duration of this test.
+        let error = unsafe { pqforge_se_set_otp_floor(handle, 0, 1) };
+        assert_eq!(error.code, PQFORGE_UNSUPPORTED);
+
+        handle::destroy(handle)?;
+        Ok(())
+    }
+}

@@ -91,3 +91,5 @@ pub const RESERVED: Window = Window::new(RESERVED_WINDOW_OFFSET, RESERVED_WINDOW
 pub const WINDOWS: [Window; 6] = [CSR, MAILBOX, INSTRUCTION, SHARED_IO, KEY_VAULT, RESERVED];
 
 const _: () = assert!(WINDOWS.len() == WINDOW_COUNT as usize);
+// The secure-element register block ends before the OTP array begins.
+const _: () = assert!(crate::regs::SE_ERROR + 4 <= crate::regs::OTP_OFFSET);

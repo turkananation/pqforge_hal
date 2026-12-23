@@ -38,7 +38,7 @@ Frames and completions, or typed errors; no panics on bad input
 - `uart::{UartConfig, UartBridge, Parity}`.
 - `spi::{SpiConfig, SpiBridge, SpiMode}`.
 - `pcie::{PcieConfig, PcieBridge, PcieGeneration, PcieLanes}`.
-- `sim::{SimRegisters, SimAccelerator, SimTransport}`.
+- `sim::{SimRegisters, SimAccelerator, SimTransport, SimOtp, SimSecureElement}`.
 - `error::{Error, ErrorCode, Result, from_io}`.
 
 ## 4. State machine and invariants
@@ -51,6 +51,9 @@ Frames and completions, or typed errors; no panics on bad input
 - `SimRegisters` bounds-checks every offset against the CSR window.
 - `SimAccelerator` enforces descriptor validation, key-handle presence, and a
   sticky fault. Its transform is explicitly non-cryptographic.
+- `SimOtp` burns only set bits and requires the containing region to be
+  claimed and enabled; `SimSecureElement` keeps per-domain counters and OTP
+  floors one-way and latches on a rollback, failing closed afterwards.
 - `SimTransport` turns a framed request into exactly one framed response.
 
 ## 5. Unsafe justification
